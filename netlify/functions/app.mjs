@@ -49,7 +49,7 @@ export default async (req) => {
     if (u.pathname.startsWith('/stream/')) {       const id = u.pathname.split('/')[2];       const vs = await list();       const v = vs.find((x) => x.id === id);       if (!v || !v.size) return new Response('Not found', { status: 404 });       const total = Number(v.size);       const parts = Math.max(1, Number(v.parts) || 1);       let start = 0;       let end = total - 1;       const range = req.headers.get('range');       if (range) {         const m = range.match(/bytes=(\d*)-(\d*)/);         if (m) {           if (m[1] === '' && m[2] !== '') start = Math.max(0, total - Number(m[2]));           else { start = Number(m[1]) || 0; if (m[2] !== '') end = Math.min(total - 1, Number(m[2])); }         }       }       if (start > end || start >= total) return new Response(null, { status: 416, headers: { 'Content-Range': 'bytes */' + total } });       const firstPart = Math.floor(start / CHUNK);       const lastPart = Math.min(parts - 1, Math.floor(end / CHUNK));       const stream = new ReadableStream({         async pull(controller) {           if (this.i === undefined) this.i = firstPart;           if (this.i > lastPart) { controller.close(); return; }           const i = this.i++;           const partStart = i * CHUNK;           const a = Math.max(start, partStart) - partStart;           const b = Math.min(end, partStart + CHUNK - 1) - partStart;           const r = await fetch(pub(v.path + '.part' + i), { headers: { Range: 'bytes=' + a + '-' + b } });           if (!r.ok && r.status !== 206) { controller.error(new Error('Part fetch failed')); return; }           controller.enqueue(new Uint8Array(await r.arrayBuffer()));           if (this.i > lastPart) controller.close();         }       });       return new Response(stream, { status: range ? 206 : 200, headers: { 'Content-Type': v.mime || 'video/mp4', 'Accept-Ranges': 'bytes', 'Content-Length': String(end - start + 1), ...(range ? { 'Content-Range': 'bytes ' + start + '-' + end + '/' + total } : {}) } });     }     }
       const id = u.pathname.split('/')[2];
       const ps = await plist();
-      if (u.pathname.startsWith('/photo/')) { const p = ps.find((x) => x.id === id);
+       if (u.pathname.startsWith('/photo/')) { const p = ps.find((x) => x.id === id);
       if (!p) return html(page('Not found', '<div class=wrap>Photo not found.</div>'), 404);
       return html(page(p.title, `<div class=wrap><h2>${esc(p.title)}</h2><img src='${pub(p.path)}' alt='' style='width:100%;height:auto;display:block' oncontextmenu='return false'><div class=ad>${E('AD_BANNER')}</div><h3>Other photos</h3></div>${pcards(ps.filter((x) => x.id !== id))}`));
     }
@@ -111,7 +111,7 @@ export default async (req) => {
       if (!await authed(req)) return html(page('Admin', 'Login required'), 401);
       const id = u.pathname.split('/')[3];
       const ps = await plist();
-      if (u.pathname.startsWith('/photo/')) { const p = ps.find((x) => x.id === id);
+       const p = ps.find((x) => x.id === id);
       if (p) {
         await sb('/storage/v1/object/videos/' + encodeURIComponent(p.path), { method: 'DELETE' }).catch(() => {});
         await sb('/rest/v1/photos?id=eq.' + id, { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
