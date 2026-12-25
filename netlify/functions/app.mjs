@@ -4,7 +4,7 @@ const MAX=50*1024*1024;
 const esc=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const SB=()=>E('SUPABASE_URL').replace(/\/$/,'');
 const pub=p=>SB()+'/storage/v1/object/public/videos/'+encodeURIComponent(p);
-async function sb(path,opt={}){const r=await fetch(SB()+path,{...opt,headers:{apikey:E('SUPABASE_SERVICE_KEY'),Authorization:'Bearer '+E('SUPABASE_SERVICE_KEY'),...(opt.headers||{})}});const t=await r.text();let j;try{j=JSON.parse(t)}catch{j=t}if(!r.ok)throw new Error(typeof j==='string'?j:(j.message||JSON.stringify(j)));return j}
+async function sb(path,opt={}){const r=await fetch(SB()+path,{...opt,headers:{apikey:E('SUPABASE_SERVICE_KEY'),...(E('SUPABASE_SERVICE_KEY').startsWith('sb_')?{}:{Authorization:'Bearer '+E('SUPABASE_SERVICE_KEY')}),...(opt.headers||{})}});const t=await r.text();let j;try{j=JSON.parse(t)}catch{j=t}if(!r.ok)throw new Error(typeof j==='string'?j:(j.message||JSON.stringify(j)));return j}
 async function list(){if(!SB()||!E('SUPABASE_SERVICE_KEY'))return[];return sb('/rest/v1/videos?select=*&order=created_at.desc')}
 async function token(){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(E('ADMIN_PASSWORD')),{name:'HMAC',hash:'SHA-256'},false,['sign']);const s=await crypto.subtle.sign('HMAC',k,new TextEncoder().encode('admin-session'));return [...new Uint8Array(s)].map(b=>b.toString(16).padStart(2,'0')).join('')}
 async function authed(req){return E('ADMIN_PASSWORD')&&(req.headers.get('cookie')||'').split(';').map(s=>s.trim()).includes('admin='+await token())}
